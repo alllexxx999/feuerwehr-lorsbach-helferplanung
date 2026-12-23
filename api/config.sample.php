@@ -22,4 +22,8 @@ return [
   'db_pass' => 'DEIN_DATENBANK_PASSWORT',
 
   'admin_password' => 'EIN-SICHERES-VEREINS-PASSWORT',
+
+  // Absender der Bestätigungs-E-Mails an Helfer
+  'mail_from'      => 'helferplanung@feuerwehr-lorsbach.de',
+  'mail_from_name' => 'Feuerwehr Lorsbach – Helferplanung',
 ];
