@@ -265,6 +265,7 @@
 
   var LS_RESP_PREFIX = 'fwl_helfer_resp_';
   var LS_DB = 'fwl_helfer_localdb_v3';
+  var DEMO_EVENT_ID = 'demo-event-125jahre';
 
   /* ---------------- Utilities ---------------- */
   function qs(sel, ctx) { return (ctx || document).querySelector(sel); }
@@ -337,6 +338,53 @@
     }).filter(function (s) { return s.title; });
   }
 
+  /* Liest URL-Hash-Parameter aus (z. B. #event=demo&role=helper).
+   * Wird für Demo-Links verwendet, da htmlpreview Query-Params nicht weitergibt. */
+  function demoParams() {
+    var hash = location.hash && location.hash.length > 1 ? location.hash.slice(1) : '';
+    return new URLSearchParams(hash);
+  }
+
+  /* Legt beim ersten Aufruf im Demo-Modus eine vorgefertigte Test-Planung an. */
+  function seedDemoDataIfNeeded() {
+    try {
+      var dbObj = JSON.parse(localStorage.getItem(LS_DB)) || { events: {}, responses: {} };
+      if (dbObj.events[DEMO_EVENT_ID]) return;
+      var now = nowIso();
+      var S = [
+        { id: 'ds-1', title: 'Aufbau Festzelt & Gelände',  date: '2025-07-12', timeFrom: '08:00', timeTo: '12:00', neededHelpers: 8, location: '',           notes: 'Bitte wetterfeste Kleidung mitbringen' },
+        { id: 'ds-2', title: 'Getränkeausschank',           date: '2025-07-12', timeFrom: '12:00', timeTo: '18:00', neededHelpers: 4, location: 'Festzelt',    notes: '' },
+        { id: 'ds-3', title: 'Grillstand',                  date: '2025-07-12', timeFrom: '12:00', timeTo: '17:00', neededHelpers: 3, location: 'Außengelände', notes: '' },
+        { id: 'ds-4', title: 'Kasse / Einlass',             date: '2025-07-12', timeFrom: '11:30', timeTo: '14:00', neededHelpers: 2, location: 'Eingang',      notes: '' },
+        { id: 'ds-5', title: 'Abbau & Aufräumen',           date: '2025-07-12', timeFrom: '18:00', timeTo: '21:00', neededHelpers: 6, location: '',             notes: '' }
+      ];
+      dbObj.events[DEMO_EVENT_ID] = {
+        eventId: DEMO_EVENT_ID, title: '125 Jahre Feuerwehr Lorsbach – Helfereinsatz',
+        description: 'Wir brauchen tatkräftige Helferinnen und Helfer für unser Jubiläumsfest!',
+        location: 'Festplatz Lorsbach, Im Lorsbachtal', shifts: S, active: true, createdAt: now, updatedAt: now
+      };
+      var testResponses = [
+        { id: 'dr-1', token: 'dt-1', realName: 'Max Mustermann',  name: 'Max',   phone: '0160 1234567', email: 'max@example.de',
+          comment: 'Kann leider erst ab 09:00',
+          answers: { 'ds-1': 'yes', 'ds-2': 'maybe', 'ds-3': 'no',  'ds-4': 'no',  'ds-5': 'yes' } },
+        { id: 'dr-2', token: 'dt-2', realName: 'Erika Musterfrau', name: 'Erika', phone: '0171 9876543', email: '',
+          comment: '',
+          answers: { 'ds-1': 'no',  'ds-2': 'yes',   'ds-3': 'yes', 'ds-4': 'no',  'ds-5': 'no'  } },
+        { id: 'dr-3', token: 'dt-3', realName: 'Thomas Brenner',   name: 'Tommi', phone: '0163 5551234', email: 'tb@example.de',
+          comment: 'Bringe Grillzange mit',
+          answers: { 'ds-1': 'yes', 'ds-2': 'no',    'ds-3': 'yes', 'ds-4': 'yes', 'ds-5': 'yes' } }
+      ];
+      testResponses.forEach(function (r) {
+        dbObj.responses[r.id] = {
+          responseId: r.id, eventId: DEMO_EVENT_ID, editToken: r.token,
+          realName: r.realName, name: r.name, phone: r.phone, email: r.email,
+          comment: r.comment, answers: r.answers, createdAt: now, updatedAt: now
+        };
+      });
+      localStorage.setItem(LS_DB, JSON.stringify(dbObj));
+    } catch (e) { /* localStorage nicht verfügbar */ }
+  }
+
   /* ---------------- Backend ----------------
    * Echter Betrieb: PHP-API (api/index.php) auf derselben Domain + MySQL.
    * Verwaltungsrechte: ein gemeinsames Vereins-Passwort schaltet per
@@ -372,9 +420,10 @@
     function saveDb(dbObj) { localStorage.setItem(LS_DB, JSON.stringify(dbObj)); }
     function stripToken(r) { var c = Object.assign({}, r); delete c.editToken; return c; }
 
+    function demoIsAdmin() { return demoParams().get('role') !== 'helper'; }
     function localLogin() { return Promise.resolve({ loggedIn: true }); }
     function localLogout() { return Promise.resolve({ loggedIn: true }); }
-    function localGetSession() { return Promise.resolve({ loggedIn: true }); }
+    function localGetSession() { return Promise.resolve({ loggedIn: demoIsAdmin() }); }
     function localListEvents() {
       var dbObj = loadDb();
       return Promise.resolve(Object.keys(dbObj.events).map(function (id) {
@@ -416,8 +465,14 @@
     function localGetEvent(eventId) {
       var dbObj = loadDb(); var ev = dbObj.events[eventId];
       if (!ev) throw new Error('Planung nicht gefunden');
+      var isAdmin = demoIsAdmin();
       var responses = Object.keys(dbObj.responses).map(function (k) { return dbObj.responses[k]; })
-        .filter(function (r) { return r.eventId === eventId; }).map(stripToken);
+        .filter(function (r) { return r.eventId === eventId; })
+        .map(function (r) {
+          var s = stripToken(r);
+          if (!isAdmin) { delete s.realName; delete s.phone; delete s.email; }
+          return s;
+        });
       return Promise.resolve({ event: ev, responses: responses });
     }
     function localSubmitResponse(body) {
@@ -1056,7 +1111,13 @@
    * ============================================================ */
   function route() {
     stopPolling();
+    if (!Backend.isRemote) seedDemoDataIfNeeded();
+    // Im Demo-Modus (z. B. htmlpreview) kommen Parameter als Hash-Fragment an
     var params = new URLSearchParams(location.search);
+    if (!params.has('event') && !params.has('view')) {
+      var hashParams = demoParams();
+      if (hashParams.has('event') || hashParams.has('view')) params = hashParams;
+    }
     var eventId = params.get('event');
     var view = params.get('view');
     var respId = params.get('resp');
