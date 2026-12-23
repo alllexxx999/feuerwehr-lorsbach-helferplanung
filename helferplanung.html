@@ -264,7 +264,7 @@
   var API_BASE = 'api/index.php';
 
   var LS_RESP_PREFIX = 'fwl_helfer_resp_';
-  var LS_DB = 'fwl_helfer_localdb_v3';
+  var LS_DB = 'fwl_helfer_localdb_v4';
   var DEMO_EVENT_ID = 'demo-event-125jahre';
 
   /* ---------------- Utilities ---------------- */
@@ -352,27 +352,29 @@
       if (dbObj.events[DEMO_EVENT_ID]) return;
       var now = nowIso();
       var S = [
-        { id: 'ds-1', title: 'Aufbau Festzelt & Gelände',  date: '2025-07-12', timeFrom: '08:00', timeTo: '12:00', neededHelpers: 8, location: '',           notes: 'Bitte wetterfeste Kleidung mitbringen' },
-        { id: 'ds-2', title: 'Getränkeausschank',           date: '2025-07-12', timeFrom: '12:00', timeTo: '18:00', neededHelpers: 4, location: 'Festzelt',    notes: '' },
-        { id: 'ds-3', title: 'Grillstand',                  date: '2025-07-12', timeFrom: '12:00', timeTo: '17:00', neededHelpers: 3, location: 'Außengelände', notes: '' },
-        { id: 'ds-4', title: 'Kasse / Einlass',             date: '2025-07-12', timeFrom: '11:30', timeTo: '14:00', neededHelpers: 2, location: 'Eingang',      notes: '' },
-        { id: 'ds-5', title: 'Abbau & Aufräumen',           date: '2025-07-12', timeFrom: '18:00', timeTo: '21:00', neededHelpers: 6, location: '',             notes: '' }
+        { id: 'ds-1', title: 'Aufbau Festzelt & Gelände',  date: '2027-06-19', timeFrom: '08:00', timeTo: '13:00', neededHelpers: 8, location: '',              notes: 'Bitte wetterfeste Kleidung mitbringen' },
+        { id: 'ds-2', title: 'Getränkeausschank Sa.',      date: '2027-06-19', timeFrom: '14:00', timeTo: '22:00', neededHelpers: 4, location: 'Festzelt',     notes: '' },
+        { id: 'ds-3', title: 'Grillstand Sa.',             date: '2027-06-19', timeFrom: '13:00', timeTo: '20:00', neededHelpers: 3, location: 'Außengelände', notes: '' },
+        { id: 'ds-4', title: 'Getränkeausschank So.',      date: '2027-06-20', timeFrom: '11:00', timeTo: '18:00', neededHelpers: 4, location: 'Festzelt',     notes: '' },
+        { id: 'ds-5', title: 'Grillstand So.',             date: '2027-06-20', timeFrom: '11:00', timeTo: '17:00', neededHelpers: 3, location: 'Außengelände', notes: '' },
+        { id: 'ds-6', title: 'Kasse / Einlass',            date: '2027-06-19', timeFrom: '13:30', timeTo: '16:00', neededHelpers: 2, location: 'Eingang',      notes: '' },
+        { id: 'ds-7', title: 'Abbau & Aufräumen',          date: '2027-06-20', timeFrom: '18:00', timeTo: '21:00', neededHelpers: 6, location: '',             notes: '' }
       ];
       dbObj.events[DEMO_EVENT_ID] = {
         eventId: DEMO_EVENT_ID, title: '125 Jahre Feuerwehr Lorsbach – Helfereinsatz',
-        description: 'Wir brauchen tatkräftige Helferinnen und Helfer für unser Jubiläumsfest!',
-        location: 'Festplatz Lorsbach, Im Lorsbachtal', shifts: S, active: true, createdAt: now, updatedAt: now
+        description: 'Wir brauchen tatkräftige Helferinnen und Helfer für unser Jubiläumsfest am 19. und 20. Juni 2027!',
+        location: 'Feuerwehr Lorsbach, Im Lorsbachtal 13, 65719 Hofheim', shifts: S, active: true, createdAt: now, updatedAt: now
       };
       var testResponses = [
         { id: 'dr-1', token: 'dt-1', realName: 'Max Mustermann',  name: 'Max',   phone: '0160 1234567', email: 'max@example.de',
-          comment: 'Kann leider erst ab 09:00',
-          answers: { 'ds-1': 'yes', 'ds-2': 'maybe', 'ds-3': 'no',  'ds-4': 'no',  'ds-5': 'yes' } },
+          comment: 'Kann Sa. erst ab 10:00',
+          answers: { 'ds-1': 'yes', 'ds-2': 'no',  'ds-3': 'maybe', 'ds-4': 'yes', 'ds-5': 'no',  'ds-6': 'no',  'ds-7': 'yes' } },
         { id: 'dr-2', token: 'dt-2', realName: 'Erika Musterfrau', name: 'Erika', phone: '0171 9876543', email: '',
           comment: '',
-          answers: { 'ds-1': 'no',  'ds-2': 'yes',   'ds-3': 'yes', 'ds-4': 'no',  'ds-5': 'no'  } },
+          answers: { 'ds-1': 'no',  'ds-2': 'yes', 'ds-3': 'no',    'ds-4': 'yes', 'ds-5': 'yes', 'ds-6': 'no',  'ds-7': 'no'  } },
         { id: 'dr-3', token: 'dt-3', realName: 'Thomas Brenner',   name: 'Tommi', phone: '0163 5551234', email: 'tb@example.de',
           comment: 'Bringe Grillzange mit',
-          answers: { 'ds-1': 'yes', 'ds-2': 'no',    'ds-3': 'yes', 'ds-4': 'yes', 'ds-5': 'yes' } }
+          answers: { 'ds-1': 'yes', 'ds-2': 'no',  'ds-3': 'yes',   'ds-4': 'no',  'ds-5': 'yes', 'ds-6': 'yes', 'ds-7': 'yes' } }
       ];
       testResponses.forEach(function (r) {
         dbObj.responses[r.id] = {
