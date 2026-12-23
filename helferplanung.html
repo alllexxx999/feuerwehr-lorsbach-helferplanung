@@ -231,7 +231,6 @@
       <div class="subtitle">Schichten anlegen, Link teilen, Zusagen sammeln – 125&nbsp;Jahre Feuerwehr Lorsbach</div>
     </div>
     <div class="header-link" id="header-auth">
-      <a href="index.html">Zum Mitgliedsantrag →</a>
     </div>
   </div>
 </header>
@@ -583,7 +582,7 @@
     var extra = sessionCache && sessionCache.loggedIn
       ? '<span>🔑 Als Verwalter/in angemeldet</span><button type="button" id="header-logout">Abmelden</button>'
       : '';
-    el.innerHTML = extra + '<a href="index.html">Zum Mitgliedsantrag →</a>';
+    el.innerHTML = extra;
     var logoutBtn = qs('#header-logout', el);
     if (logoutBtn) logoutBtn.addEventListener('click', function () {
       Backend.logout().then(function () { sessionCache = { loggedIn: false }; toast('Abgemeldet.', 'ok'); route(); });
