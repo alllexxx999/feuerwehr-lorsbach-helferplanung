@@ -420,7 +420,12 @@
     function saveDb(dbObj) { localStorage.setItem(LS_DB, JSON.stringify(dbObj)); }
     function stripToken(r) { var c = Object.assign({}, r); delete c.editToken; return c; }
 
-    function demoIsAdmin() { return demoParams().get('role') !== 'helper'; }
+    function demoIsAdmin() {
+      // Prüft sowohl Query-Parameter (?role=helper) als auch Hash-Fragment (#role=helper)
+      var fromSearch = new URLSearchParams(location.search).get('role');
+      var fromHash   = demoParams().get('role');
+      return fromSearch !== 'helper' && fromHash !== 'helper';
+    }
     function localLogin() { return Promise.resolve({ loggedIn: true }); }
     function localLogout() { return Promise.resolve({ loggedIn: true }); }
     function localGetSession() { return Promise.resolve({ loggedIn: demoIsAdmin() }); }
@@ -935,6 +940,7 @@
 
       if (event.active !== false) {
         var shiftsEl = qs('#p-shifts');
+        if (!shiftsEl) return; // sollte nicht vorkommen, aber defensiv absichern
         var answers = Object.assign({}, mine ? mine.answers : {});
         var shiftStats = computeStats(event.shifts, responses);
         shiftsEl.innerHTML = event.shifts.map(function (s) {
@@ -1119,13 +1125,13 @@
   function route() {
     stopPolling();
     seedDemoDataIfNeeded(); // immer – Backend könnte noch auf Demo-Modus umschalten
-    // Im Demo-Modus (z. B. htmlpreview) kommen Parameter als Hash-Fragment an
+    // Zuerst normale Query-Parameter, dann Hash-Fragment als Fallback (htmlpreview-Kompatibilität)
     var params = new URLSearchParams(location.search);
     if (!params.has('event') && !params.has('view')) {
       var hashParams = demoParams();
       if (hashParams.has('event') || hashParams.has('view')) params = hashParams;
     }
-    var eventId = params.get('event');
+    var eventId = params.get('event') || null;
     var view = params.get('view');
     var respId = params.get('resp');
     var editToken = params.get('edit');
