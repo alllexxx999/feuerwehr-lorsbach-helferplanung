@@ -568,7 +568,7 @@
 
   function demoBanner() {
     if (Backend.isRemote) return '';
-    return '<div class="banner banner-warn"><strong>⚠️ Demo-Modus</strong>Diese Seite läuft lokal ohne Server (z. B. direkt aus einer Datei geöffnet). Planungen und Zusagen werden nur in diesem Browser gespeichert; Verwaltungsfunktionen sind zum Ausprobieren immer freigeschaltet. Nach dem Hochladen auf den Webserver (siehe README, Abschnitt „Helferplanung einrichten“) läuft alles echt über die MySQL-Datenbank.</div>';
+    return '<div class="banner banner-warn"><strong>⚠️ Demo-Modus</strong>Diese Seite läuft lokal ohne Server (z. B. direkt aus einer Datei geöffnet). Planungen und Zusagen werden nur in diesem Browser gespeichert; Verwaltungsfunktionen sind zum Ausprobieren immer freigeschaltet. Nach dem Hochladen auf den Webserver (siehe README, Abschnitt „Helferplanung einrichten") läuft alles echt über die MySQL-Datenbank.</div>';
   }
 
   function errorCard(message) {
@@ -873,21 +873,21 @@
 
       var formHtml = '';
       if (event.active !== false) {
-        formHtml = '<div class=”card”><div class=”card-header”><h2>' + (mine ? 'Deine Zusage bearbeiten' : 'Ich möchte helfen') + '</h2><p>' + (mine ? 'Du kannst deine Auswahl jederzeit ändern.' : 'Trage dich pro Schicht mit Ja / Vielleicht / Nein ein.') + '</p></div>' +
-          '<div class=”card-body”>' +
-          '<div class=”field-row”>' +
-          '<div class=”field”><label>Klarname *</label><input type=”text” id=”p-realname” value=”' + escapeHtml(mine ? (mine.realName || '') : '') + '” placeholder=”Vor- und Nachname” autocomplete=”name” /></div>' +
-          '<div class=”field”><label>Anzeigename <span class=”hint” style=”display:inline;”>(für andere Helfer sichtbar)</span></label><input type=”text” id=”p-name” value=”' + escapeHtml(mine ? mine.name : '') + '” placeholder=”z. B. „Maxi” – leer lassen für Vornamen” /></div>' +
+        formHtml = '<div class="card"><div class="card-header"><h2>' + (mine ? 'Deine Zusage bearbeiten' : 'Ich möchte helfen') + '</h2><p>' + (mine ? 'Du kannst deine Auswahl jederzeit ändern.' : 'Trage dich pro Schicht mit Ja / Vielleicht / Nein ein.') + '</p></div>' +
+          '<div class="card-body">' +
+          '<div class="field-row">' +
+          '<div class="field"><label>Klarname *</label><input type="text" id="p-realname" value="' + escapeHtml(mine ? (mine.realName || '') : '') + '" placeholder="Vor- und Nachname" autocomplete="name" /></div>' +
+          '<div class="field"><label>Anzeigename <span class="hint" style="display:inline;">(für andere Helfer sichtbar)</span></label><input type="text" id="p-name" value="' + escapeHtml(mine ? mine.name : '') + '" placeholder="z. B. Maxi (leer lassen = Vorname)" /></div>' +
           '</div>' +
-          '<div class=”field-row”>' +
-          '<div class=”field”><label>Telefon *</label><input type=”tel” id=”p-phone” value=”' + escapeHtml(mine ? (mine.phone || '') : '') + '” placeholder=”0160 123 456 78” autocomplete=”tel” /></div>' +
-          '<div class=”field”><label>E-Mail</label><input type=”email” id=”p-email” value=”' + escapeHtml(mine ? (mine.email || '') : '') + '” placeholder=”max@beispiel.de” autocomplete=”email” /></div>' +
+          '<div class="field-row">' +
+          '<div class="field"><label>Telefon *</label><input type="tel" id="p-phone" value="' + escapeHtml(mine ? (mine.phone || '') : '') + '" placeholder="0160 123 456 78" autocomplete="tel" /></div>' +
+          '<div class="field"><label>E-Mail</label><input type="email" id="p-email" value="' + escapeHtml(mine ? (mine.email || '') : '') + '" placeholder="max@beispiel.de" autocomplete="email" /></div>' +
           '</div>' +
-          '<p class=”hint” style=”margin-top:-8px;margin-bottom:16px;”>📋 Klarname, Telefon und E-Mail sind nur für das Organisations-Team sichtbar.</p>' +
-          '<div id=”p-shifts”></div>' +
-          '<div class=”field”><label>Anmerkung (optional)</label><textarea id=”p-comment” placeholder=”z. B. nur bis 18 Uhr”>' + escapeHtml(mine ? mine.comment : '') + '</textarea></div>' +
-          '<p class=”hint”>Nicht ausgewählte Schichten werden beim Speichern als „Nein” gewertet.</p>' +
-          '</div><div class=”card-footer”><button class=”btn btn-primary” id=”p-submit”>' + (mine ? 'Änderungen speichern' : 'Zusage abschicken') + '</button></div></div>';
+          '<p class="hint" style="margin-top:-8px;margin-bottom:16px;">📋 Klarname, Telefon und E-Mail sind nur für das Organisations-Team sichtbar.</p>' +
+          '<div id="p-shifts"></div>' +
+          '<div class="field"><label>Anmerkung (optional)</label><textarea id="p-comment" placeholder="z. B. nur bis 18 Uhr">' + escapeHtml(mine ? mine.comment : '') + '</textarea></div>' +
+          '<p class="hint">Nicht ausgewählte Schichten werden beim Speichern als "Nein" gewertet.</p>' +
+          '</div><div class="card-footer"><button class="btn btn-primary" id="p-submit">' + (mine ? 'Änderungen speichern' : 'Zusage abschicken') + '</button></div></div>';
       }
 
       var helperLink = baseUrl() + '?event=' + eventId;
@@ -986,7 +986,7 @@
               yesBtn.title = 'Zeitkonflikt mit „' + conflict.title + '“';
               if (!hintEl) {
                 qs('.answer-group', card).insertAdjacentHTML('afterend',
-                  '<p class="hint conflict-hint" style="color:var(--fw-error);margin-top:6px;">⚠️ Überschneidet sich zeitlich mit „' + escapeHtml(conflict.title) + '“ (' + escapeHtml(formatTimeRange(conflict.timeFrom, conflict.timeTo)) + ' Uhr) – dafür hast du bereits „Ja“ gesagt.</p>');
+                  '<p class="hint conflict-hint" style="color:var(--fw-error);margin-top:6px;">⚠️ Überschneidet sich zeitlich mit „' + escapeHtml(conflict.title) + '" (' + escapeHtml(formatTimeRange(conflict.timeFrom, conflict.timeTo)) + ' Uhr) – dafür hast du bereits „Ja" gesagt.</p>');
               }
             } else {
               yesBtn.title = '';
