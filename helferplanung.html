@@ -26,11 +26,8 @@
     --fw-red-dark: #9e1620;
     --fw-red-light: #e54b58;
     --fw-black: var(--nachtblau);
-    --fw-grey-900: #2a2a5a;
     --fw-grey-700: var(--text-grau);
-    --fw-grey-500: #8080a0;
     --fw-grey-300: var(--linie);
-    --fw-grey-200: #ebe9f4;
     --fw-grey-100: #f3f2ee;
     --fw-grey-50:  #f9f8f5;
     --fw-gold: var(--gold);
@@ -796,7 +793,6 @@
     var stored = loadMyResponse(eventId);
     Promise.all([Backend.getEvent(eventId, stored ? stored.editToken : undefined), Backend.getSession()]).then(function (results) {
       var data = results[0]; sessionCache = results[1];
-      renderHeaderAuth();
       var event = data.event, responses = data.responses;
       var isAdmin = !!sessionCache.loggedIn;
 
@@ -868,7 +864,7 @@
         startPolling(function () {
           if (qs('#live-results') !== resultsEl) { stopPolling(); return; }
           refreshResults();
-        }, 15000);
+        });
       }
 
       if (!isAdmin) {
@@ -878,8 +874,9 @@
       if (event.active !== false) {
         var shiftsEl = qs('#p-shifts');
         var answers = Object.assign({}, mine ? mine.answers : {});
+        var shiftStats = computeStats(event.shifts, responses);
         shiftsEl.innerHTML = event.shifts.map(function (s) {
-          var stat = computeStats(event.shifts, responses)[s.id];
+          var stat = shiftStats[s.id];
           var cur = answers[s.id] || null;
           return '<div class="shift-card" data-shift-id="' + escapeHtml(s.id) + '">' +
             '<div class="shift-card-head"><div><p class="shift-title">' + escapeHtml(s.title) + '</p>' +
@@ -1049,7 +1046,7 @@
         startPolling(function () {
           if (qs('#r-results') !== resultsEl) { stopPolling(); return; }
           Backend.getEvent(eventId).then(function (d) { renderResultsBlock(resultsEl, d.event, d.responses, { live: true }); }).catch(function () {});
-        }, 15000);
+        });
       }
     }).catch(function (err) { errorCard(err.message || 'Planung konnte nicht geladen werden.'); });
   }
