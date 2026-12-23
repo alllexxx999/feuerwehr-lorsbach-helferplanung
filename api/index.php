@@ -205,11 +205,16 @@ function handle_submit_response(array $body): void {
   if ((int)$event['active'] !== 1) helfer_fail('Diese Helferplanung ist geschlossen – es werden keine neuen Zusagen mehr angenommen.');
 
   $phone   = (string)($body['phone']   ?? '');
-  $email   = (string)($body['email']   ?? '');
+  $email   = trim((string)($body['email'] ?? ''));
+  if ($email === '') helfer_fail('E-Mail-Adresse fehlt');
+  if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) helfer_fail('Bitte eine gültige E-Mail-Adresse eingeben');
   $comment = (string)($body['comment'] ?? '');
   $answers = is_array($body['answers'] ?? null) ? $body['answers'] : [];
   $answersJson = json_encode($answers, JSON_UNESCAPED_UNICODE);
   $now = helfer_now();
+
+  // Basis-URL vom Client (für den persönlichen Link in der Bestätigungs-E-Mail)
+  $siteUrl = rtrim((string)($body['siteUrl'] ?? ''), '/');
 
   $editToken = (string)($body['editToken'] ?? '');
   $existing = null;
@@ -219,18 +224,32 @@ function handle_submit_response(array $body): void {
     $existing = $stmt->fetch();
   }
 
+  // Eventdaten für die Bestätigungs-E-Mail laden
+  $stmtEv = $db->prepare('SELECT * FROM helfer_events WHERE id = ?');
+  $stmtEv->execute([$eventId]);
+  $eventRow = $stmtEv->fetch();
+  $eventData = $eventRow ? helfer_event_row_to_array($eventRow) : null;
+
   if ($existing) {
     $stmt = $db->prepare('UPDATE helfer_responses SET real_name=?, name=?, phone=?, email=?, comment=?, answers_json=?, updated_at=? WHERE id=?');
     $stmt->execute([$realName, $name, $phone, $email, $comment, $answersJson, $now, $existing['id']]);
-    helfer_json_ok(['responseId' => $existing['id'], 'editToken' => $editToken]);
+    $responseId = $existing['id'];
+    $usedToken  = $editToken;
   } else {
-    $id = helfer_gen_id();
-    $newToken = helfer_gen_token();
+    $responseId = helfer_gen_id();
+    $usedToken  = helfer_gen_token();
     $stmt = $db->prepare('INSERT INTO helfer_responses (id, event_id, edit_token, real_name, name, phone, email, comment, answers_json, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $stmt->execute([$id, $eventId, $newToken, $realName, $name, $phone, $email, $comment, $answersJson, $now, $now]);
-    helfer_json_ok(['responseId' => $id, 'editToken' => $newToken]);
+    $stmt->execute([$responseId, $eventId, $usedToken, $realName, $name, $phone, $email, $comment, $answersJson, $now, $now]);
   }
+
+  // Bestätigungs-E-Mail senden (Fehler werden still ignoriert)
+  if ($eventData && $siteUrl !== '') {
+    $personalLink = $siteUrl . '?event=' . $eventId . '&resp=' . $responseId . '&edit=' . $usedToken;
+    helfer_send_confirmation_email($email, $realName, $eventData, $answers, $personalLink);
+  }
+
+  helfer_json_ok(['responseId' => $responseId, 'editToken' => $usedToken]);
 }
 
 function handle_delete_response(array $body): void {

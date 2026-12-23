@@ -128,6 +128,128 @@ function helfer_event_row_to_array(array $row): array {
   ];
 }
 
+/**
+ * Sendet eine Bestätigungs-E-Mail an den Helfer nach erfolgreicher Zusage.
+ * Schlägt sie fehl, wird das still ignoriert – die Zusage ist bereits gespeichert.
+ */
+function helfer_send_confirmation_email(
+  string $toEmail,
+  string $toName,
+  array  $event,
+  array  $answers,
+  string $personalLink
+): void {
+  if ($toEmail === '' || filter_var($toEmail, FILTER_VALIDATE_EMAIL) === false) return;
+
+  $cfg      = helfer_config();
+  $from     = $cfg['mail_from']      ?? 'helferplanung@feuerwehr-lorsbach.de';
+  $fromName = $cfg['mail_from_name'] ?? 'Feuerwehr Lorsbach – Helferplanung';
+  $subject  = '=?UTF-8?B?' . base64_encode('Bestätigung: Deine Zusage für „' . $event['title'] . '"') . '?=';
+
+  // Schichten filtern: nur Ja/Vielleicht, sortiert nach Datum+Uhrzeit
+  $myShifts = array_filter($event['shifts'], fn($s) => ($answers[$s['id']] ?? 'no') !== 'no');
+  usort($myShifts, fn($a, $b) => strcmp(($a['date'] . $a['timeFrom']), ($b['date'] . $b['timeFrom'])));
+
+  // ---- Plain-Text ----
+  $txt  = "Hallo {$toName},\n\n";
+  $txt .= "vielen Dank für deine Zusage zur Helferplanung!\n\n";
+  $txt .= "Veranstaltung: {$event['title']}\n";
+  if (!empty($event['location'])) $txt .= "Ort: {$event['location']}\n";
+  $txt .= "\nDeine Schichten:\n";
+  if ($myShifts) {
+    foreach ($myShifts as $s) {
+      $status = ($answers[$s['id']] ?? 'no') === 'maybe' ? ' (vielleicht)' : '';
+      $time   = !empty($s['timeFrom']) ? " · {$s['timeFrom']}" . (!empty($s['timeTo']) ? "–{$s['timeTo']}" : '') : '';
+      $date   = !empty($s['date']) ? date('d.m.Y', strtotime($s['date'])) : '';
+      $txt   .= "  • {$s['title']} – {$date}{$time}{$status}\n";
+    }
+  } else {
+    $txt .= "  (Keine Schicht ausgewählt – alle als „Nein" gewertet)\n";
+  }
+  $txt .= "\nDein persönlicher Link zum späteren Ändern deiner Zusage:\n{$personalLink}\n";
+  $txt .= "\nBitte bewahre diesen Link auf.\n\n";
+  $txt .= "Viele Grüße\n{$fromName}\n";
+
+  // ---- HTML ----
+  $shiftRows = '';
+  if ($myShifts) {
+    foreach ($myShifts as $s) {
+      $status = ($answers[$s['id']] ?? 'no') === 'maybe'
+        ? '<span style="color:#b45309;">? Vielleicht</span>'
+        : '<span style="color:#15803d;">✓ Ja</span>';
+      $date   = !empty($s['date']) ? date('d.m.Y', strtotime($s['date'])) : '';
+      $time   = !empty($s['timeFrom']) ? " · {$s['timeFrom']}" . (!empty($s['timeTo']) ? "–{$s['timeTo']}" : '') : '';
+      $shiftRows .= "<tr><td style='padding:8px 12px;border-bottom:1px solid #e5e7eb;'>"
+        . htmlspecialchars($s['title']) . "</td>"
+        . "<td style='padding:8px 12px;border-bottom:1px solid #e5e7eb;color:#4a4a7a;'>{$date}{$time}</td>"
+        . "<td style='padding:8px 12px;border-bottom:1px solid #e5e7eb;'>{$status}</td></tr>";
+    }
+  } else {
+    $shiftRows = "<tr><td colspan='3' style='padding:8px 12px;color:#9ca3af;'>Keine Schicht ausgewählt</td></tr>";
+  }
+
+  $titleHtml    = htmlspecialchars($event['title']);
+  $locationHtml = !empty($event['location']) ? '<p style="margin:4px 0 0;color:#4a4a7a;font-size:14px;">📍 ' . htmlspecialchars($event['location']) . '</p>' : '';
+  $linkHtml     = htmlspecialchars($personalLink);
+  $toNameHtml   = htmlspecialchars($toName);
+  $fromNameHtml = htmlspecialchars($fromName);
+
+  $html = <<<HTML
+<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f3f2ee;font-family:'Segoe UI',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f3f2ee;padding:32px 16px;">
+<tr><td align="center">
+<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);">
+  <tr><td style="background:#090947;padding:24px 32px;">
+    <p style="margin:0;color:#ffd700;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Feuerwehr Lorsbach</p>
+    <h1 style="margin:4px 0 0;color:#fff;font-size:22px;font-weight:700;">Deine Zusage ist gespeichert ✓</h1>
+  </td></tr>
+  <tr><td style="padding:28px 32px;">
+    <p style="margin:0 0 20px;font-size:16px;color:#111;">Hallo {$toNameHtml},</p>
+    <p style="margin:0 0 20px;color:#374151;">vielen Dank für deine Zusage! Hier ist eine Übersicht deiner eingetragenen Schichten.</p>
+    <div style="background:#f3f2ee;border-radius:8px;padding:16px 20px;margin-bottom:20px;">
+      <p style="margin:0;font-size:17px;font-weight:700;color:#090947;">{$titleHtml}</p>
+      {$locationHtml}
+    </div>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;font-size:14px;">
+      <thead><tr style="background:#090947;color:#fff;">
+        <th style="padding:10px 12px;text-align:left;">Schicht</th>
+        <th style="padding:10px 12px;text-align:left;">Datum &amp; Zeit</th>
+        <th style="padding:10px 12px;text-align:left;">Status</th>
+      </tr></thead>
+      <tbody>{$shiftRows}</tbody>
+    </table>
+    <div style="margin:24px 0;padding:16px 20px;background:#e9e9f6;border-radius:8px;">
+      <p style="margin:0 0 8px;font-size:13px;color:#4a4a7a;font-weight:700;">🔗 Dein persönlicher Link zum Ändern</p>
+      <a href="{$linkHtml}" style="color:#111184;word-break:break-all;font-size:13px;">{$linkHtml}</a>
+      <p style="margin:8px 0 0;font-size:12px;color:#6b7280;">Bitte bewahre diesen Link auf, um deine Zusage später von einem anderen Gerät ändern zu können.</p>
+    </div>
+    <p style="margin:0;color:#9ca3af;font-size:12px;">Diese E-Mail wurde automatisch durch die Helferplanungs-App der {$fromNameHtml} versandt.</p>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>
+HTML;
+
+  $boundary = '==_' . md5(uniqid('', true));
+  $headers  = implode("\r\n", [
+    'From: =?UTF-8?B?' . base64_encode($fromName) . "?= <{$from}>",
+    'Reply-To: ' . $from,
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
+    'X-Mailer: HelferplanungPHP/1.0',
+  ]);
+
+  $body = "--{$boundary}\r\n"
+    . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    . chunk_split(base64_encode($txt))
+    . "--{$boundary}\r\n"
+    . "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+    . chunk_split(base64_encode($html))
+    . "--{$boundary}--";
+
+  @mail($toEmail, $subject, $body, $headers);
+}
+
 function helfer_response_row_to_array(array $row): array {
   return [
     'responseId' => $row['id'],

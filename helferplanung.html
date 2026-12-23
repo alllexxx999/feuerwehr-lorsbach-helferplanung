@@ -370,7 +370,7 @@
         { id: 'dr-1', token: 'dt-1', realName: 'Max Mustermann',  name: 'Max',   phone: '0160 1234567', email: 'max@example.de',
           comment: 'Kann Sa. erst ab 10:00',
           answers: { 'ds-1': 'yes', 'ds-2': 'no',  'ds-3': 'maybe', 'ds-4': 'yes', 'ds-5': 'no',  'ds-6': 'no',  'ds-7': 'yes' } },
-        { id: 'dr-2', token: 'dt-2', realName: 'Erika Musterfrau', name: 'Erika', phone: '0171 9876543', email: '',
+        { id: 'dr-2', token: 'dt-2', realName: 'Erika Musterfrau', name: 'Erika', phone: '0171 9876543', email: 'erika@example.de',
           comment: '',
           answers: { 'ds-1': 'no',  'ds-2': 'yes', 'ds-3': 'no',    'ds-4': 'yes', 'ds-5': 'yes', 'ds-6': 'no',  'ds-7': 'no'  } },
         { id: 'dr-3', token: 'dt-3', realName: 'Thomas Brenner',   name: 'Tommi', phone: '0163 5551234', email: 'tb@example.de',
@@ -882,9 +882,9 @@
           '</div>' +
           '<div class="field-row">' +
           '<div class="field"><label>Telefon *</label><input type="tel" id="p-phone" value="' + escapeHtml(mine ? (mine.phone || '') : '') + '" placeholder="0160 123 456 78" autocomplete="tel" /></div>' +
-          '<div class="field"><label>E-Mail</label><input type="email" id="p-email" value="' + escapeHtml(mine ? (mine.email || '') : '') + '" placeholder="max@beispiel.de" autocomplete="email" /></div>' +
+          '<div class="field"><label>E-Mail *</label><input type="email" id="p-email" value="' + escapeHtml(mine ? (mine.email || '') : '') + '" placeholder="max@beispiel.de" autocomplete="email" /></div>' +
           '</div>' +
-          '<p class="hint" style="margin-top:-8px;margin-bottom:16px;">📋 Klarname, Telefon und E-Mail sind nur für das Organisations-Team sichtbar.</p>' +
+          '<p class="hint" style="margin-top:-8px;margin-bottom:16px;">📋 Klarname, Telefon und E-Mail sind nur für das Organisations-Team sichtbar. An die E-Mail-Adresse wird eine Bestätigung mit deinen Schichten gesendet.</p>' +
           '<div id="p-shifts"></div>' +
           '<div class="field"><label>Anmerkung (optional)</label><textarea id="p-comment" placeholder="z. B. nur bis 18 Uhr">' + escapeHtml(mine ? mine.comment : '') + '</textarea></div>' +
           '<p class="hint">Nicht ausgewählte Schichten werden beim Speichern als "Nein" gewertet.</p>' +
@@ -1031,17 +1031,23 @@
           if (!realName) { toast('Bitte Klarname eingeben.', 'err'); return; }
           var phone = qs('#p-phone').value.trim();
           if (!phone) { toast('Bitte Telefonnummer eingeben.', 'err'); return; }
+          var email = qs('#p-email').value.trim();
+          if (!email) { toast('Bitte E-Mail-Adresse eingeben.', 'err'); return; }
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Bitte eine gültige E-Mail-Adresse eingeben.', 'err'); return; }
           var name = qs('#p-name').value.trim() || realName.split(' ')[0];
           var ans = {};
           qsa('.shift-card', shiftsEl).forEach(function (card) {
             var sel = qs('.answer-btn.selected', card);
             ans[card.getAttribute('data-shift-id')] = sel ? sel.getAttribute('data-val') : 'no';
           });
-          var payload = { eventId: eventId, realName: realName, name: name, phone: phone, email: qs('#p-email').value.trim(), comment: qs('#p-comment').value.trim(), answers: ans, editToken: mine ? mine.editToken : undefined };
+          var payload = { eventId: eventId, realName: realName, name: name, phone: phone, email: email, comment: qs('#p-comment').value.trim(), answers: ans, editToken: mine ? mine.editToken : undefined, siteUrl: baseUrl() };
           btn.disabled = true; btn.textContent = 'Wird gespeichert …';
           Backend.submitResponse(payload).then(function (resp) {
             saveMyResponse(eventId, { responseId: resp.responseId, editToken: resp.editToken });
-            toast('Danke! Deine Zusage wurde gespeichert.', 'ok');
+            var confirmMsg = Backend.isRemote
+              ? 'Danke! Deine Zusage wurde gespeichert. Eine Bestätigung wird an ' + email + ' gesendet.'
+              : 'Danke! Deine Zusage wurde gespeichert. (Demo-Modus: keine E-Mail versendet)';
+            toast(confirmMsg, 'ok');
             var personalLink = baseUrl() + '?event=' + eventId + '&resp=' + resp.responseId + '&edit=' + resp.editToken;
             if (!qs('.personal-link-box')) {
               qs('.card-footer').insertAdjacentHTML('beforebegin', '<div class="share-box personal-link-box"><div class="share-label">🔗 Persönlicher Link zum späteren Ändern deiner Antwort</div><div class="share-row"><input type="text" readonly value="' + escapeHtml(personalLink) + '"><button class="btn btn-secondary btn-sm btn-inline copy-personal">Kopieren</button></div><p class="hint">Speichere diesen Link, falls du deine Zusage später von einem anderen Gerät ändern möchtest.</p></div>');
