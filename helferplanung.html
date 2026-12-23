@@ -454,7 +454,14 @@
       isRemote: useRemote,
       login: function (password) { return useRemote ? apiPost({ action: 'login', password: password }) : localLogin(); },
       logout: function () { return useRemote ? apiPost({ action: 'logout' }) : localLogout(); },
-      getSession: function () { return useRemote ? apiGet({ action: 'session' }) : localGetSession(); },
+      getSession: function () {
+        if (!useRemote) return localGetSession();
+        return apiGet({ action: 'session' }).catch(function () {
+          useRemote = false;
+          Backend.isRemote = false;
+          return localGetSession();
+        });
+      },
       listEvents: function () { return useRemote ? apiGet({ action: 'listEvents' }) : localListEvents(); },
       createEvent: function (b) { return useRemote ? apiPost(Object.assign({ action: 'createEvent' }, b)) : localCreateEvent(b); },
       updateEvent: function (b) { return useRemote ? apiPost(Object.assign({ action: 'updateEvent' }, b)) : localUpdateEvent(b); },
