@@ -721,9 +721,10 @@
     var stats = computeStats(event.shifts, responses);
     var mode = container.getAttribute('data-view-mode') || 'table';
 
+    var anon = !opts.admin; // Helfer sehen nur Zählwerte, keine Klarnamen
     var html = '<div class="results-toolbar">' +
       '<div class="muted">' + (opts.live ? '<span class="live-dot"></span>' : '') + responses.length + ' Rückmeldung' + (responses.length === 1 ? '' : 'en') + '</div>' +
-      '<div class="view-toggle"><button data-mode="table" class="' + (mode === 'table' ? 'active' : '') + '">Tabelle</button><button data-mode="grouped" class="' + (mode === 'grouped' ? 'active' : '') + '">Nach Schicht</button></div>' +
+      (anon ? '' : '<div class="view-toggle"><button data-mode="table" class="' + (mode === 'table' ? 'active' : '') + '">Tabelle</button><button data-mode="grouped" class="' + (mode === 'grouped' ? 'active' : '') + '">Nach Schicht</button></div>') +
       '</div>';
 
     if (!responses.length) {
@@ -731,13 +732,16 @@
         event.shifts.map(function (s) {
           return '<div class="shift-group-card"><h4>' + escapeHtml(s.title) + ' <span class="muted">· ' + formatDateShort(s.date) + ' ' + escapeHtml(formatTimeRange(s.timeFrom, s.timeTo)) + '</span> ' + fillBadge(s, stats[s.id]) + '</h4></div>';
         }).join('');
-    } else if (mode === 'grouped') {
+    } else if (anon || mode === 'grouped') {
       html += event.shifts.map(function (s) {
         var stat = stats[s.id];
-        return '<div class="shift-group-card"><h4>' + escapeHtml(s.title) + ' <span class="muted">· ' + formatDateShort(s.date) + ' ' + escapeHtml(formatTimeRange(s.timeFrom, s.timeTo)) + '</span> ' + fillBadge(s, stat) + '</h4>' +
-          (stat.names.yes.length ? stat.names.yes.map(function (n) { return '<span class="name-pill yes">✓ ' + escapeHtml(n) + '</span>'; }).join('') : '<span class="muted">Noch niemand zugesagt.</span>') +
-          (stat.names.maybe.length ? stat.names.maybe.map(function (n) { return '<span class="name-pill maybe">? ' + escapeHtml(n) + '</span>'; }).join('') : '') +
-          '</div>';
+        var body = anon
+          ? (stat.yes ? '<span class="name-pill yes">✓ ' + stat.yes + (stat.yes === 1 ? ' Zusage' : ' Zusagen') + '</span>' : '') +
+            (stat.maybe ? '<span class="name-pill maybe">? ' + stat.maybe + ' vielleicht</span>' : '') +
+            (!stat.yes && !stat.maybe ? '<span class="muted">Noch keine Zusagen.</span>' : '')
+          : (stat.names.yes.length ? stat.names.yes.map(function (n) { return '<span class="name-pill yes">✓ ' + escapeHtml(n) + '</span>'; }).join('') : '<span class="muted">Noch niemand zugesagt.</span>') +
+            (stat.names.maybe.length ? stat.names.maybe.map(function (n) { return '<span class="name-pill maybe">? ' + escapeHtml(n) + '</span>'; }).join('') : '');
+        return '<div class="shift-group-card"><h4>' + escapeHtml(s.title) + ' <span class="muted">· ' + formatDateShort(s.date) + ' ' + escapeHtml(formatTimeRange(s.timeFrom, s.timeTo)) + '</span> ' + fillBadge(s, stat) + '</h4>' + body + '</div>';
       }).join('');
     } else {
       html += '<div class="table-scroll"><table class="results-table"><thead><tr><th class="name-col">Helfer/in</th>' +
