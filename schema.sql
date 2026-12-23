@@ -25,8 +25,10 @@ CREATE TABLE IF NOT EXISTS helfer_responses (
   id VARCHAR(40) NOT NULL PRIMARY KEY,
   event_id VARCHAR(40) NOT NULL,
   edit_token VARCHAR(64) NOT NULL,
-  name VARCHAR(255) NOT NULL,
-  contact VARCHAR(255) NULL,
+  real_name VARCHAR(255) NOT NULL COMMENT 'Klarname – nur für Admins sichtbar',
+  name VARCHAR(255) NOT NULL COMMENT 'Anzeigename / Nickname – sichtbar für andere Helfer',
+  phone VARCHAR(50) NULL COMMENT 'Telefonnummer – nur für Admins sichtbar',
+  email VARCHAR(255) NULL COMMENT 'E-Mail – nur für Admins sichtbar',
   comment TEXT NULL,
   answers_json MEDIUMTEXT NOT NULL,
   created_at DATETIME NOT NULL,
@@ -36,3 +38,12 @@ CREATE TABLE IF NOT EXISTS helfer_responses (
   INDEX idx_helfer_responses_event (event_id),
   INDEX idx_helfer_responses_edit_token (edit_token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Migration für bestehende Installationen (Spalten hinzufügen falls nicht vorhanden):
+-- In phpMyAdmin unter "SQL" ausführen, falls die Tabelle bereits existiert.
+ALTER TABLE helfer_responses
+  ADD COLUMN IF NOT EXISTS real_name VARCHAR(255) NULL AFTER name,
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(50) NULL AFTER real_name,
+  ADD COLUMN IF NOT EXISTS email VARCHAR(255) NULL AFTER phone;
+-- real_name aus vorhandenen name-Einträgen befüllen (Einmalaufruf):
+UPDATE helfer_responses SET real_name = name WHERE real_name IS NULL OR real_name = '';

@@ -91,11 +91,9 @@ function handle_get_event(): void {
     $arr = helfer_response_row_to_array($row);
     $isOwn = $myToken !== '' && hash_equals($row['edit_token'], $myToken);
     if (!$isAdmin && !$isOwn) {
-      // Kontaktdaten (Telefon/E-Mail) sind nur für die Verwaltung und die
-      // Rückmeldung selbst gedacht, nicht für alle Betrachter des (frei
-      // teilbaren) Ergebnis-Links - die Oberfläche zeigt sie ohnehin nur dem
-      // Admin (CSV-Export) bzw. dem Helfer selbst (eigenes Formular) an.
-      unset($arr['contact']);
+      // Klarname, Telefon und E-Mail sind nur für das Orga-Team sichtbar.
+      // Andere Helfer sehen nur den Anzeigenamen und die anonymisierten Zählwerte.
+      unset($arr['realName'], $arr['phone'], $arr['email']);
     }
     return $arr;
   }, $stmt->fetchAll());
@@ -194,8 +192,10 @@ function handle_delete_event(array $body): void {
 function handle_submit_response(array $body): void {
   $eventId = (string)($body['eventId'] ?? '');
   if ($eventId === '') helfer_fail('eventId fehlt');
+  $realName = trim((string)($body['realName'] ?? $body['name'] ?? ''));
+  if ($realName === '') helfer_fail('Klarname fehlt');
   $name = trim((string)($body['name'] ?? ''));
-  if ($name === '') helfer_fail('Name fehlt');
+  if ($name === '') $name = explode(' ', $realName)[0];
 
   $db = helfer_db();
   $stmt = $db->prepare('SELECT active FROM helfer_events WHERE id = ?');
@@ -204,7 +204,8 @@ function handle_submit_response(array $body): void {
   if (!$event) helfer_fail('Planung nicht gefunden', 404);
   if ((int)$event['active'] !== 1) helfer_fail('Diese Helferplanung ist geschlossen – es werden keine neuen Zusagen mehr angenommen.');
 
-  $contact = (string)($body['contact'] ?? '');
+  $phone   = (string)($body['phone']   ?? '');
+  $email   = (string)($body['email']   ?? '');
   $comment = (string)($body['comment'] ?? '');
   $answers = is_array($body['answers'] ?? null) ? $body['answers'] : [];
   $answersJson = json_encode($answers, JSON_UNESCAPED_UNICODE);
@@ -219,15 +220,15 @@ function handle_submit_response(array $body): void {
   }
 
   if ($existing) {
-    $stmt = $db->prepare('UPDATE helfer_responses SET name=?, contact=?, comment=?, answers_json=?, updated_at=? WHERE id=?');
-    $stmt->execute([$name, $contact, $comment, $answersJson, $now, $existing['id']]);
+    $stmt = $db->prepare('UPDATE helfer_responses SET real_name=?, name=?, phone=?, email=?, comment=?, answers_json=?, updated_at=? WHERE id=?');
+    $stmt->execute([$realName, $name, $phone, $email, $comment, $answersJson, $now, $existing['id']]);
     helfer_json_ok(['responseId' => $existing['id'], 'editToken' => $editToken]);
   } else {
     $id = helfer_gen_id();
     $newToken = helfer_gen_token();
-    $stmt = $db->prepare('INSERT INTO helfer_responses (id, event_id, edit_token, name, contact, comment, answers_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    $stmt->execute([$id, $eventId, $newToken, $name, $contact, $comment, $answersJson, $now, $now]);
+    $stmt = $db->prepare('INSERT INTO helfer_responses (id, event_id, edit_token, real_name, name, phone, email, comment, answers_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt->execute([$id, $eventId, $newToken, $realName, $name, $phone, $email, $comment, $answersJson, $now, $now]);
     helfer_json_ok(['responseId' => $id, 'editToken' => $newToken]);
   }
 }

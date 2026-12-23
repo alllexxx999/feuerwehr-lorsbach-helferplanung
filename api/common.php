@@ -131,13 +131,15 @@ function helfer_event_row_to_array(array $row): array {
 function helfer_response_row_to_array(array $row): array {
   return [
     'responseId' => $row['id'],
-    'eventId' => $row['event_id'],
-    'name' => $row['name'],
-    'contact' => $row['contact'] ?? '',
-    'comment' => $row['comment'] ?? '',
-    'answers' => json_decode($row['answers_json'], true) ?: [],
-    'createdAt' => $row['created_at'],
-    'updatedAt' => $row['updated_at'],
+    'eventId'    => $row['event_id'],
+    'realName'   => $row['real_name'] ?? $row['name'] ?? '', // Klarname (nur für Admins)
+    'name'       => $row['name'] ?? '',                      // Anzeigename (Nickname)
+    'phone'      => $row['phone'] ?? '',                     // nur für Admins
+    'email'      => $row['email'] ?? '',                     // nur für Admins
+    'comment'    => $row['comment'] ?? '',
+    'answers'    => json_decode($row['answers_json'], true) ?: [],
+    'createdAt'  => $row['created_at'],
+    'updatedAt'  => $row['updated_at'],
     // editToken wird absichtlich NICHT zurückgegeben, wenn Rückmeldungen
     // gemeinsam mit anderen Helfern gelesen werden (siehe index.php) - nur
     // beim eigenen Absenden kennt der Client sein Token.

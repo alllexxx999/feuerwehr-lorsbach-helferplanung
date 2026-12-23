@@ -427,8 +427,9 @@
       var dbObj = loadDb(); var ev = dbObj.events[body.eventId];
       if (!ev) throw new Error('Planung nicht gefunden');
       if (ev.active === false) throw new Error('Diese Helferplanung ist geschlossen – es werden keine neuen Zusagen mehr angenommen.');
-      var name = String(body.name || '').trim();
-      if (!name) throw new Error('Name fehlt');
+      var realName = String(body.realName || body.name || '').trim();
+      if (!realName) throw new Error('Klarname fehlt');
+      var name = String(body.name || '').trim() || realName.split(' ')[0];
       var resp = null;
       if (body.editToken) {
         resp = Object.keys(dbObj.responses).map(function (k) { return dbObj.responses[k]; })
@@ -436,9 +437,9 @@
       }
       var now = nowIso();
       if (resp) {
-        Object.assign(resp, { name: name, contact: body.contact || '', comment: body.comment || '', answers: body.answers || {}, updatedAt: now });
+        Object.assign(resp, { realName: realName, name: name, phone: body.phone || '', email: body.email || '', comment: body.comment || '', answers: body.answers || {}, updatedAt: now });
       } else {
-        resp = { responseId: uid(), eventId: body.eventId, editToken: uid(), name: name, contact: body.contact || '', comment: body.comment || '', answers: body.answers || {}, createdAt: now, updatedAt: now };
+        resp = { responseId: uid(), eventId: body.eventId, editToken: uid(), realName: realName, name: name, phone: body.phone || '', email: body.email || '', comment: body.comment || '', answers: body.answers || {}, createdAt: now, updatedAt: now };
         dbObj.responses[resp.responseId] = resp;
       }
       saveDb(dbObj);
@@ -748,7 +749,9 @@
         event.shifts.map(function (s) { return '<th title="' + escapeHtml(s.title) + '">' + escapeHtml(s.title.length > 16 ? s.title.slice(0, 15) + '…' : s.title) + '<br><span style="font-weight:400;opacity:.8;">' + formatDateShort(s.date) + '</span></th>'; }).join('') +
         (opts.admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
         responses.map(function (r) {
-          return '<tr><td class="name-col">' + escapeHtml(r.name) + (r.comment ? '<br><span class="muted">' + escapeHtml(r.comment) + '</span>' : '') + '</td>' +
+          var displayNote = r.name && r.name !== (r.realName || '').split(' ')[0] ? ' <span class="muted">(' + escapeHtml(r.name) + ')</span>' : '';
+          var contactLine = [r.phone, r.email].filter(Boolean).map(escapeHtml).join(' · ');
+          return '<tr><td class="name-col">' + escapeHtml(r.realName || r.name) + displayNote + (contactLine ? '<br><span class="muted" style="font-size:11px;">' + contactLine + '</span>' : '') + (r.comment ? '<br><span class="muted">' + escapeHtml(r.comment) + '</span>' : '') + '</td>' +
             event.shifts.map(function (s) {
               var v = (r.answers || {})[s.id] || 'no';
               var sym = v === 'yes' ? '✓' : v === 'maybe' ? '?' : '–';
@@ -805,14 +808,21 @@
 
       var formHtml = '';
       if (event.active !== false) {
-        formHtml = '<div class="card"><div class="card-header"><h2>' + (mine ? 'Deine Zusage bearbeiten' : 'Ich möchte helfen') + '</h2><p>' + (mine ? 'Du kannst deine Auswahl jederzeit ändern.' : 'Trage dich pro Schicht mit Ja / Vielleicht / Nein ein.') + '</p></div>' +
-          '<div class="card-body">' +
-          '<div class="field-row"><div class="field"><label>Name *</label><input type="text" id="p-name" value="' + escapeHtml(mine ? mine.name : '') + '" placeholder="Vor- und Nachname" /></div>' +
-          '<div class="field"><label>Kontakt (Telefon/E-Mail, optional)</label><input type="text" id="p-contact" value="' + escapeHtml(mine ? mine.contact : '') + '" /></div></div>' +
-          '<div id="p-shifts"></div>' +
-          '<div class="field"><label>Anmerkung (optional)</label><textarea id="p-comment" placeholder="z. B. nur bis 18 Uhr">' + escapeHtml(mine ? mine.comment : '') + '</textarea></div>' +
-          '<p class="hint">Nicht ausgewählte Schichten werden beim Speichern als „Nein“ gewertet.</p>' +
-          '</div><div class="card-footer"><button class="btn btn-primary" id="p-submit">' + (mine ? 'Änderungen speichern' : 'Zusage abschicken') + '</button></div></div>';
+        formHtml = '<div class=”card”><div class=”card-header”><h2>' + (mine ? 'Deine Zusage bearbeiten' : 'Ich möchte helfen') + '</h2><p>' + (mine ? 'Du kannst deine Auswahl jederzeit ändern.' : 'Trage dich pro Schicht mit Ja / Vielleicht / Nein ein.') + '</p></div>' +
+          '<div class=”card-body”>' +
+          '<div class=”field-row”>' +
+          '<div class=”field”><label>Klarname *</label><input type=”text” id=”p-realname” value=”' + escapeHtml(mine ? (mine.realName || '') : '') + '” placeholder=”Vor- und Nachname” autocomplete=”name” /></div>' +
+          '<div class=”field”><label>Anzeigename <span class=”hint” style=”display:inline;”>(für andere Helfer sichtbar)</span></label><input type=”text” id=”p-name” value=”' + escapeHtml(mine ? mine.name : '') + '” placeholder=”z. B. „Maxi” – leer lassen für Vornamen” /></div>' +
+          '</div>' +
+          '<div class=”field-row”>' +
+          '<div class=”field”><label>Telefon *</label><input type=”tel” id=”p-phone” value=”' + escapeHtml(mine ? (mine.phone || '') : '') + '” placeholder=”0160 123 456 78” autocomplete=”tel” /></div>' +
+          '<div class=”field”><label>E-Mail</label><input type=”email” id=”p-email” value=”' + escapeHtml(mine ? (mine.email || '') : '') + '” placeholder=”max@beispiel.de” autocomplete=”email” /></div>' +
+          '</div>' +
+          '<p class=”hint” style=”margin-top:-8px;margin-bottom:16px;”>📋 Klarname, Telefon und E-Mail sind nur für das Organisations-Team sichtbar.</p>' +
+          '<div id=”p-shifts”></div>' +
+          '<div class=”field”><label>Anmerkung (optional)</label><textarea id=”p-comment” placeholder=”z. B. nur bis 18 Uhr”>' + escapeHtml(mine ? mine.comment : '') + '</textarea></div>' +
+          '<p class=”hint”>Nicht ausgewählte Schichten werden beim Speichern als „Nein” gewertet.</p>' +
+          '</div><div class=”card-footer”><button class=”btn btn-primary” id=”p-submit”>' + (mine ? 'Änderungen speichern' : 'Zusage abschicken') + '</button></div></div>';
       }
 
       var helperLink = baseUrl() + '?event=' + eventId;
@@ -931,14 +941,17 @@
 
         qs('#p-submit').addEventListener('click', function () {
           var btn = this;
-          var name = qs('#p-name').value.trim();
-          if (!name) { toast('Bitte deinen Namen eingeben.', 'err'); return; }
+          var realName = qs('#p-realname').value.trim();
+          if (!realName) { toast('Bitte Klarname eingeben.', 'err'); return; }
+          var phone = qs('#p-phone').value.trim();
+          if (!phone) { toast('Bitte Telefonnummer eingeben.', 'err'); return; }
+          var name = qs('#p-name').value.trim() || realName.split(' ')[0];
           var ans = {};
           qsa('.shift-card', shiftsEl).forEach(function (card) {
             var sel = qs('.answer-btn.selected', card);
             ans[card.getAttribute('data-shift-id')] = sel ? sel.getAttribute('data-val') : 'no';
           });
-          var payload = { eventId: eventId, name: name, contact: qs('#p-contact').value.trim(), comment: qs('#p-comment').value.trim(), answers: ans, editToken: mine ? mine.editToken : undefined };
+          var payload = { eventId: eventId, realName: realName, name: name, phone: phone, email: qs('#p-email').value.trim(), comment: qs('#p-comment').value.trim(), answers: ans, editToken: mine ? mine.editToken : undefined };
           btn.disabled = true; btn.textContent = 'Wird gespeichert …';
           Backend.submitResponse(payload).then(function (resp) {
             saveMyResponse(eventId, { responseId: resp.responseId, editToken: resp.editToken });
@@ -961,9 +974,9 @@
         qsa('[data-copy]').forEach(function (b) { b.addEventListener('click', function () { copyText(b.getAttribute('data-copy'), b.getAttribute('data-label')); }); });
 
         qs('#export-csv').addEventListener('click', function () {
-          var cols = ['Name', 'Kontakt', 'Kommentar'].concat(event.shifts.map(function (s) { return s.title + ' (' + s.date + ')'; }));
+          var cols = ['Klarname', 'Anzeigename', 'Telefon', 'E-Mail', 'Kommentar'].concat(event.shifts.map(function (s) { return s.title + ' (' + s.date + ')'; }));
           var rows = [cols].concat(responses.map(function (r) {
-            return [r.name, r.contact || '', r.comment || ''].concat(event.shifts.map(function (s) {
+            return [r.realName || r.name, r.name || '', r.phone || '', r.email || '', r.comment || ''].concat(event.shifts.map(function (s) {
               var v = (r.answers || {})[s.id] || 'no';
               return v === 'yes' ? 'Ja' : v === 'maybe' ? 'Vielleicht' : 'Nein';
             }));
