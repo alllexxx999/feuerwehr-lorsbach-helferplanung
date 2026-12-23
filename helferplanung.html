@@ -115,7 +115,8 @@
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--blau); box-shadow: 0 0 0 3px rgba(17,17,132,.12); }
   textarea { resize: vertical; min-height: 64px; }
   .field { margin-bottom: 16px; }
-  .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  @media (max-width: 480px) { .field-row { grid-template-columns: 1fr; } }
 
   /* ---------- BUTTONS ---------- */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 22px; font-size: 15px; font-weight: 700; border-radius: 999px; border: none; cursor: pointer; font-family: inherit; text-decoration: none; transition: transform .1s, box-shadow .15s, background .15s; letter-spacing: .02em; }
@@ -178,7 +179,8 @@
   .view-toggle button.active { background: var(--blau); color: var(--weiss); }
   .table-scroll { overflow-x: auto; border: 1px solid var(--linie); border-radius: var(--radius-md); }
   table.results-table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13px; }
-  table.results-table th, table.results-table td { padding: 9px 10px; text-align: center; border-bottom: 1px solid var(--linie); border-right: 1px solid var(--eisblau); white-space: nowrap; }
+  table.results-table th, table.results-table td { padding: 9px 10px; text-align: center; border-bottom: 1px solid var(--linie); border-right: 1px solid var(--eisblau); white-space: nowrap; min-width: 90px; }
+  table.results-table th.name-col-h { min-width: unset; }
   table.results-table th.name-col, table.results-table td.name-col { text-align: left; position: sticky; left: 0; background: var(--weiss); z-index: 1; border-right: 2px solid var(--linie); white-space: normal; min-width: 130px; }
   table.results-table thead th { background: var(--nachtblau); color: var(--weiss); font-weight: 700; vertical-align: bottom; font-family: 'Barlow Condensed', sans-serif; font-size: 14px; }
   table.results-table thead th.name-col { background: var(--blau-tief); }
@@ -868,8 +870,8 @@
       var mine = stored ? (responses.find(function (r) { return r.responseId === stored.responseId; }) || null) : null;
       if (mine) mine = Object.assign({}, mine, { editToken: stored.editToken });
 
-      var createdBanner = justCreated ? '<div class="banner banner-success"><strong>🎉 Planung erstellt!</strong>Teile jetzt den Link unten mit deiner Mannschaft.</div>' : '';
-      var closedBanner = event.active === false ? '<div class="banner banner-warn"><strong>Diese Helferplanung ist geschlossen.</strong>Es werden keine neuen Zusagen mehr angenommen. Unten siehst du den aktuellen Stand.</div>' : '';
+      var createdBanner = justCreated ? '<div class="banner banner-success"><strong>🎉 Planung erstellt!</strong> Teile jetzt den Link unten mit deiner Mannschaft.</div>' : '';
+      var closedBanner = event.active === false ? '<div class="banner banner-warn"><strong>Diese Helferplanung ist geschlossen.</strong> Es werden keine neuen Zusagen mehr angenommen. Unten siehst du den aktuellen Stand.</div>' : '';
 
       var formHtml = '';
       if (event.active !== false) {
@@ -911,13 +913,20 @@
           '<div class="card"><div class="card-header"><h2 style="color:var(--fw-error);">Gefahrenzone</h2></div><div class="card-body"><button class="btn btn-danger btn-inline" id="delete-event">🗑 Planung endgültig löschen</button></div></div>';
       }
 
+      var formSection = '';
+      if (isAdmin && formHtml) {
+        formSection = '<div style="margin-bottom:12px;"><button class="btn btn-ghost btn-inline" id="toggle-helfer-form" style="width:100%;justify-content:space-between;">✍️ Als Helfer eintragen / eigene Zusage bearbeiten <span id="toggle-helfer-icon">▾</span></button><div id="helfer-form-wrap" style="display:none;">' + formHtml + '</div></div>';
+      } else {
+        formSection = formHtml;
+      }
+
       app.innerHTML = demoBanner() + createdBanner + closedBanner +
         '<div class="card"><div class="card-header"><h2>' + escapeHtml(event.title) + (isAdmin ? ' <span class="badge badge-owner">Verwalter-Ansicht</span>' : '') + '</h2>' +
         (event.description ? '<p>' + escapeHtml(event.description) + '</p>' : '') +
         (event.location ? '<p class="muted">📍 ' + escapeHtml(event.location) + '</p>' : '') +
         '</div></div>' +
-        formHtml +
         '<div class="card"><div class="card-header"><h2>Aktueller Stand</h2></div><div class="card-body" id="live-results"></div></div>' +
+        formSection +
         adminHtml +
         '<p style="text-align:center;"><a class="btn btn-ghost btn-inline" href="' + baseUrl() + '?event=' + eventId + '&view=results">🔍 Nur Ergebnisse ansehen (Link zum Teilen)</a></p>';
 
@@ -938,6 +947,17 @@
 
       if (!isAdmin) {
         renderLoginBox(qs('#login-area'), function () { renderEventPage(eventId, false); });
+      }
+
+      var toggleHelferBtn = qs('#toggle-helfer-form');
+      if (toggleHelferBtn) {
+        toggleHelferBtn.addEventListener('click', function () {
+          var wrap = qs('#helfer-form-wrap');
+          var icon = qs('#toggle-helfer-icon');
+          var open = wrap.style.display === 'none';
+          wrap.style.display = open ? '' : 'none';
+          icon.textContent = open ? '▴' : '▾';
+        });
       }
 
       if (event.active !== false) {
