@@ -515,7 +515,12 @@
           return localGetSession();
         });
       },
-      listEvents: function () { return useRemote ? apiGet({ action: 'listEvents' }) : localListEvents(); },
+      listEvents: function () {
+        if (!useRemote) return localListEvents();
+        return apiGet({ action: 'listEvents' }).catch(function () {
+          useRemote = false; Backend.isRemote = false; return localListEvents();
+        });
+      },
       createEvent: function (b) { return useRemote ? apiPost(Object.assign({ action: 'createEvent' }, b)) : localCreateEvent(b); },
       updateEvent: function (b) { return useRemote ? apiPost(Object.assign({ action: 'updateEvent' }, b)) : localUpdateEvent(b); },
       deleteEvent: function (b) { return useRemote ? apiPost(Object.assign({ action: 'deleteEvent' }, b)) : localDeleteEvent(b); },
@@ -523,7 +528,9 @@
         if (!useRemote) return localGetEvent(id);
         var params = { action: 'getEvent', id: id };
         if (myEditToken) params.editToken = myEditToken;
-        return apiGet(params);
+        return apiGet(params).catch(function () {
+          useRemote = false; Backend.isRemote = false; return localGetEvent(id);
+        });
       },
       submitResponse: function (b) { return useRemote ? apiPost(Object.assign({ action: 'submitResponse' }, b)) : localSubmitResponse(b); },
       deleteResponse: function (b) { return useRemote ? apiPost(Object.assign({ action: 'deleteResponse' }, b)) : localDeleteResponse(b); }
@@ -1111,7 +1118,7 @@
    * ============================================================ */
   function route() {
     stopPolling();
-    if (!Backend.isRemote) seedDemoDataIfNeeded();
+    seedDemoDataIfNeeded(); // immer – Backend könnte noch auf Demo-Modus umschalten
     // Im Demo-Modus (z. B. htmlpreview) kommen Parameter als Hash-Fragment an
     var params = new URLSearchParams(location.search);
     if (!params.has('event') && !params.has('view')) {
